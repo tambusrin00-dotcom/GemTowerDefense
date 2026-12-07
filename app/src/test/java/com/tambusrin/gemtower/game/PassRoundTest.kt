@@ -8,7 +8,7 @@ import kotlin.random.Random
 
 class PassRoundTest {
     private fun gameWithGem(): Pair<Game, Tower> {
-        val g = Game(Random(5))
+        val g = Game(Random(5), routeRng = null)
         g.debugSetup(wave = 5, gold = 0, chanceLevel = 0)
         return g to g.debugKeptGem(Cell(18, 18), GemType.EMERALD, GemQuality.NORMAL)
     }
@@ -26,7 +26,7 @@ class PassRoundTest {
 
     @Test
     fun cannotPassWithoutGemsAfterPlacingOrDuringWave() {
-        assertFalse(Game(Random(1)).passRound())
+        assertFalse(Game(Random(1), routeRng = null).passRound())
         val (g, _) = gameWithGem()
         g.placeGem(Cell(17, 18))
         assertFalse(g.passRound())

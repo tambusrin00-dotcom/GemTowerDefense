@@ -1,0 +1,39 @@
+Build a maze with gems, combine them, and hold the line!
+
+Gem Tower Defense is a maze-building tower defense game where you design the path your enemies must walk. Each round you place 5 random gems on any cells you like, but only one of them can stay as a tower. The rest turn into rocks that wall off the enemy path. Which gem to keep and where to build your walls: every round's choice decides victory or defeat.
+
+◆ Build your own maze
+Enemies leave the start, pass through all five checkpoints and head for the goal. The checkpoint order is shuffled every game, so each run is a brand-new maze puzzle. Twist the path with gems and rocks to make enemies walk as long as possible. You can never block the path completely, so finding the longest route is the key.
+
+◆ 6 gem types × 5 quality grades
+• Ruby – splash damage
+• Sapphire – slows enemies
+• Emerald – poison
+• Topaz – hits several enemies at once
+• Amethyst – long range, strong against air units
+• Diamond – high damage and critical hits
+Chipped → Flawed → Normal → Flawless → Perfect. Higher grades hit harder, and their look changes from glass shards to flawless jewels.
+
+◆ Combining and 21 special gems
+Collect 2 identical gems to combine them one grade up, or 4 to jump two grades. Gather the right three ingredients to create special gems with unique powers such as chain lightning, stuns, executions and bonus gold. Every special gem has its own shape, and each upgrade fills in another star shard. 9 basic, 3 advanced and 6 superior specials, plus 3 legendary gems forged from other special gems. The recipe window shows at a glance which ingredients are already on the field. Rumor has it that, very rarely, a hidden gem that appears in no recipe can show up...
+
+◆ Waves that keep getting stronger
+Normal, fast, flying units that ignore your maze, and a boss every 10 waves. Spend gold to raise your gem quality odds, clear rocks that get in the way, upgrade special gems or move one once, and see how far you can go. After wave 30 enemies grow stronger every wave, and their health doubles every 5 waves.
+
+◆ Every gem has its own sound
+Placing, combining and creating special gems each play a sound that fits the gem's name: Frost Spire cracks like ice, Golden Idol jingles with coins, and Thunder God's Judgment shakes the sky. Critical hits, falling enemies and dungeon-style background music bring the battle to life. Music and sound effect volumes can be set separately in Options.
+
+◆ Comfortable controls
+Pinch with two fingers to zoom and drag to move the board. Hide the right panel to use more of the screen, and tap wave info and frequently used buttons straight from the quick buttons on the side.
+
+◆ Recommended for
+• Fans of strategy games that make you think
+• Players who love designing and optimizing mazes
+• Anyone who enjoys luck and choices that change every game
+
+• No ads · No in-app purchases
+• Play offline, no internet needed
+• Available in 한국어 · English · 日本語 · 简体中文
+• 1x / 3x / 6x speed
+• Skip placing a round to give all gems +1% damage
+• Break unwanted gems for free and redesign your maze

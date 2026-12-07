@@ -28,7 +28,7 @@ class HiddenGemTest {
 
     @Test
     fun uraniumDamageIsSumOfAllOtherGems() {
-        val g = Game(Random(3))
+        val g = Game(Random(3), routeRng = null)
         val cells = freeCells(g)
         val ruby = g.debugKeptGem(cells[0], GemType.RUBY, GemQuality.NORMAL)
         val storm = g.debugKeptGem(cells[1], GemType.TOPAZ, GemQuality.NORMAL, SpecialKind.STORM_SPIRE, 2)
@@ -45,7 +45,7 @@ class HiddenGemTest {
 
     @Test
     fun uraniumIsNotCombinableUpgradeableOrRecipePart() {
-        val g = Game(Random(5))
+        val g = Game(Random(5), routeRng = null)
         val cells = freeCells(g)
         val u = g.placeGem(cells[0], GemType.SAPPHIRE, GemQuality.NORMAL, hidden = true)
         val s = g.placeGem(cells[1], GemType.SAPPHIRE, GemQuality.NORMAL, hidden = false)

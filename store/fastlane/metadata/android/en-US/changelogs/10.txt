@@ -1,0 +1,4 @@
+• Now in English, Japanese and Simplified Chinese (follows your phone language; change it in Options)
+• New sound effects: unique place/combine sounds for each gem, 21 special gem sounds, critical hits and enemy deaths
+• New Options screen (gear): music and sound effect volume, language
+• The checkpoint order is now shuffled every game

@@ -30,7 +30,7 @@ class LegendaryRecipeTest {
 
     @Test
     fun legendaryUsesSpecialGemsFromTheField() {
-        val g = Game(Random(11))
+        val g = Game(Random(11), routeRng = null)
         val cells = freeCells(g)
         val frost = g.debugKeptGem(cells[10], GemType.SAPPHIRE, GemQuality.NORMAL, SpecialKind.FROST_SPIRE, 3)
         val frostLow = g.debugKeptGem(cells[11], GemType.SAPPHIRE, GemQuality.NORMAL, SpecialKind.FROST_SPIRE, 1)
@@ -52,7 +52,7 @@ class LegendaryRecipeTest {
 
     @Test
     fun missingSpecialIngredientBlocksRecipe() {
-        val g = Game(Random(12))
+        val g = Game(Random(12), routeRng = null)
         val cells = freeCells(g)
         g.debugKeptGem(cells[10], GemType.SAPPHIRE, GemQuality.NORMAL, SpecialKind.FROST_SPIRE)
         val sapphire = placeRound(g, cells)

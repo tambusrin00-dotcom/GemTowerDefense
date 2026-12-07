@@ -174,7 +174,11 @@ class Projectile(val src: Tower, val target: Enemy, var x: Float, var y: Float, 
  * 흐름: 보석 5개 배치 → 1개 선택(나머지는 바위) → 웨이브 → 반복
  * 좌표 단위는 칸(cell). 칸 (x, y)의 중심이 (x, y).
  */
-class Game(private val rng: Random = Random.Default) {
+/**
+ * @param routeRng 체크포인트 방문 순서를 섞는 난수. null이면 기본 순서(1→5) 고정.
+ *   게임 rng와 따로 두어, 시드 고정 테스트의 보석 결과가 경로 섞기 때문에 바뀌지 않게 함.
+ */
+class Game(private val rng: Random = Random.Default, private val routeRng: Random? = Random.Default) {
     companion object {
         const val W = 19
         const val H = 19
@@ -192,10 +196,12 @@ class Game(private val rng: Random = Random.Default) {
         private const val MAX_DAMAGE_TEXTS = 60
         private const val SAVE_VERSION = 1
 
-        /** 적이 순서대로 거쳐가는 지점 (출발 → 체크포인트 → 도착) */
-        val WAYPOINTS = listOf(
-            Cell(0, 18), Cell(2, 9), Cell(16, 9), Cell(16, 16), Cell(9, 16), Cell(9, 2), Cell(18, 0),
-        )
+        val START = Cell(0, 18)
+        val END = Cell(18, 0)
+        /** 체크포인트 위치 (기본 순서). 게임마다 방문 순서가 무작위로 섞임 */
+        val CHECKPOINTS = listOf(Cell(2, 9), Cell(16, 9), Cell(16, 16), Cell(9, 16), Cell(9, 2))
+        /** 기본 순서의 전체 지점 (출발 → 체크포인트 → 도착) */
+        val WAYPOINTS = listOf(START) + CHECKPOINTS + END
         private val DIRS = listOf(Cell(0, -1), Cell(1, 0), Cell(0, 1), Cell(-1, 0))
     }
 
@@ -211,7 +217,11 @@ class Game(private val rng: Random = Random.Default) {
     var groundPath: List<Cell> = emptyList(); private set
     var pathVersion = 0; private set
     private var groundPos: List<Pos> = emptyList()
-    private val airPos = WAYPOINTS.map { Pos(it.x.toFloat(), it.y.toFloat()) }
+    /** 이번 게임에서 적이 순서대로 거쳐가는 지점 (출발 → 섞인 체크포인트 → 도착) */
+    var waypoints: List<Cell> = WAYPOINTS; private set
+    private var airPos: List<Pos> = emptyList()
+    /** 체크포인트 방문 순서 (CHECKPOINTS의 인덱스 목록) */
+    private var routeOrder: List<Int> = CHECKPOINTS.indices.toList()
 
     var state = GameState.BUILD_PLACE; private set
     var wave = 1; private set
@@ -234,6 +244,8 @@ class Game(private val rng: Random = Random.Default) {
     private var battleTime = 0.0
     /** 게임 오버 또는 승리 순간에 한 번 호출 */
     var onFinished: ((GameRecord) -> Unit)? = null
+    /** 효과음을 낼 곳 (화면 쪽이 연결, 테스트에서는 없음) */
+    var sounds: GameSounds? = null
 
     private var toSpawn = 0
     private var spawnTimer = 0f
@@ -266,6 +278,7 @@ class Game(private val rng: Random = Random.Default) {
             towers[x][y] = null
         }
         for (wp in WAYPOINTS) cells[wp.x][wp.y] = CellType.WAYPOINT
+        setRoute(routeRng?.let { CHECKPOINTS.indices.shuffled(it) } ?: CHECKPOINTS.indices.toList())
         enemies.clear()
         projectiles.clear()
         beams.clear()
@@ -285,10 +298,16 @@ class Game(private val rng: Random = Random.Default) {
         state = GameState.BUILD_PLACE
         waveStartSave = null
         recalcPath()
-        showMessage("빈 칸을 눌러 보석 5개를 배치하세요")
+        showMessage(tr("빈 칸을 눌러 보석 5개를 배치하세요", "Tap empty cells to place 5 gems", "空いたマスをタップして宝石を5個置きましょう", "点击空格放置5颗宝石"))
     }
 
     // ------------------------------------------------------------------ 길찾기
+
+    private fun setRoute(order: List<Int>) {
+        routeOrder = order
+        waypoints = listOf(START) + order.map { CHECKPOINTS[it] } + END
+        airPos = waypoints.map { Pos(it.x.toFloat(), it.y.toFloat()) }
+    }
 
     private fun passable(c: Cell) = cells[c.x][c.y].let { it == CellType.EMPTY || it == CellType.WAYPOINT }
 
@@ -323,8 +342,8 @@ class Game(private val rng: Random = Random.Default) {
 
     fun computeFullPath(): List<Cell>? {
         val full = ArrayList<Cell>()
-        for (i in 0 until WAYPOINTS.size - 1) {
-            val seg = findPath(WAYPOINTS[i], WAYPOINTS[i + 1]) ?: return null
+        for (i in 0 until waypoints.size - 1) {
+            val seg = findPath(waypoints[i], waypoints[i + 1]) ?: return null
             full.addAll(if (i > 0) seg.drop(1) else seg)
         }
         return full
@@ -362,7 +381,7 @@ class Game(private val rng: Random = Random.Default) {
         val ct = cells[c.x][c.y]
         if (state == GameState.BUILD_PLACE && ct == CellType.EMPTY) {
             if (!canBuild(c)) {
-                showMessage("적의 길을 완전히 막을 수는 없습니다!")
+                showMessage(tr("적의 길을 완전히 막을 수는 없습니다!", "You can't completely block the enemy path!", "敵の道を完全にふさぐことはできません！", "不能完全堵住敌人的道路！"))
                 return false
             }
             placeGem(c)
@@ -385,7 +404,7 @@ class Game(private val rng: Random = Random.Default) {
         if (!canStartMove(c)) return
         movingFrom = c
         selected = c
-        showMessage("옮길 칸을 누르세요 · 보석/바위를 누르면 자리를 바꿉니다")
+        showMessage(tr("옮길 칸을 누르세요 · 보석/바위를 누르면 자리를 바꿉니다", "Tap where to move · Tap a gem/rock to swap", "移動先のマスをタップ · 宝石/岩をタップすると入れ替え", "点击要移动到的格子 · 点击宝石/岩石则交换位置"))
     }
 
     fun cancelMove() {
@@ -406,17 +425,17 @@ class Game(private val rng: Random = Random.Default) {
         }
         if (target == from) {
             cancelMove()
-            showMessage("위치 바꾸기를 취소했습니다")
+            showMessage(tr("위치 바꾸기를 취소했습니다", "Move canceled", "移動をキャンセルしました", "已取消移动"))
             return true
         }
         if (gold < MOVE_COST) {
             movingFrom = null
-            showMessage("골드가 부족합니다")
+            showMessage(tr("골드가 부족합니다", "Not enough gold", "ゴールドが足りません", "金币不足"))
             return false
         }
         when (cells[target.x][target.y]) {
             CellType.WAYPOINT -> {
-                showMessage("체크포인트에는 놓을 수 없습니다")
+                showMessage(tr("체크포인트에는 놓을 수 없습니다", "Can't place on a checkpoint", "チェックポイントには置けません", "不能放在检查点上"))
                 return false
             }
             CellType.EMPTY -> {
@@ -425,7 +444,7 @@ class Game(private val rng: Random = Random.Default) {
                 if (computeFullPath() == null) {
                     cells[from.x][from.y] = CellType.GEM
                     cells[target.x][target.y] = CellType.EMPTY
-                    showMessage("적의 길을 완전히 막을 수는 없습니다!")
+                    showMessage(tr("적의 길을 완전히 막을 수는 없습니다!", "You can't completely block the enemy path!", "敵の道を完全にふさぐことはできません！", "不能完全堵住敌人的道路！"))
                     return false
                 }
                 towers[from.x][from.y] = null
@@ -435,7 +454,7 @@ class Game(private val rng: Random = Random.Default) {
                 val other = towers[target.x][target.y]!!
                 // 상대가 특수 보석이면 그 보석도 이동한 것으로 침 (특수 보석은 1번만 이동)
                 if (other.special != null && other.moved) {
-                    showMessage("${other.stats.name}은(는) 이미 이동해서 자리를 바꿀 수 없습니다")
+                    showMessage(tr("${other.stats.name}은(는) 이미 이동해서 자리를 바꿀 수 없습니다", "${other.stats.name} has already moved and can't swap", "${other.stats.name}はすでに移動したため入れ替えできません", "${other.stats.name}已移动过，无法交换位置"))
                     return false
                 }
                 towers[target.x][target.y] = t
@@ -456,7 +475,7 @@ class Game(private val rng: Random = Random.Default) {
         movingFrom = null
         selected = target
         recalcPath()
-        showMessage("위치를 바꿨습니다 (-${MOVE_COST}G)")
+        showMessage(tr("위치를 바꿨습니다 (-${MOVE_COST}G)", "Moved (-${MOVE_COST}G)", "移動しました (-${MOVE_COST}G)", "已移动 (-${MOVE_COST}G)"))
         return true
     }
 
@@ -480,13 +499,14 @@ class Game(private val rng: Random = Random.Default) {
         cells[c.x][c.y] = CellType.GEM
         towers[c.x][c.y] = t
         roundGems.add(t)
+        sounds?.gemPlaced(type, quality, hidden)
         recalcPath()
         if (roundGems.size >= GEMS_PER_ROUND) {
             state = GameState.BUILD_CHOOSE
             selected = null
-            showMessage("남길 보석 하나를 눌러 선택하세요")
+            showMessage(tr("남길 보석 하나를 눌러 선택하세요", "Tap one gem to keep", "残す宝石を1つタップしてください", "点击选择要保留的一颗宝石"))
         }
-        if (hidden) showMessage("✦ 히든 보석 「우라늄」 발견! ✦")
+        if (hidden) showMessage(tr("✦ 히든 보석 「우라늄」 발견! ✦", "✦ Hidden gem \"Uranium\" found! ✦", "✦ 隠し宝石「ウラン」発見！ ✦", "✦ 发现隐藏宝石「铀」！ ✦"))
         refreshHiddenGems()
         return t
     }
@@ -595,6 +615,7 @@ class Game(private val rng: Random = Random.Default) {
     fun combine(t: Tower, levels: Int) {
         if (!canCombine(t, levels)) return
         t.setGem(t.type, GemQuality.entries[t.quality.ordinal + levels], null)
+        sounds?.gemCombined(t.type, t.quality)
         finishRound(t)
     }
 
@@ -603,7 +624,8 @@ class Game(private val rng: Random = Random.Default) {
         val parts = findRecipeParts(t, r) ?: return
         for (p in parts) if (p !== t && p !in roundGems) setRock(p.cell) // 이미 남긴 재료는 바위가 됨
         t.setGem(t.type, t.quality, r.result)
-        showMessage("특수 보석 탄생: ${t.stats.name}")
+        sounds?.specialMade(r.result)
+        showMessage(tr("특수 보석 탄생: ${t.stats.name}", "Special gem created: ${t.stats.name}", "特殊宝石誕生: ${t.stats.name}", "特殊宝石诞生: ${t.stats.name}"))
         finishRound(t)
     }
 
@@ -626,7 +648,7 @@ class Game(private val rng: Random = Random.Default) {
         refreshHiddenGems()
         movingFrom = null
         startWave()
-        showMessage("패스! 모든 보석 공격력 +%.0f%%".format(passBonusPct))
+        showMessage(tr("패스! 모든 보석 공격력 +%.0f%%", "Passed! All gems +%.0f%% damage", "パス！全宝石の攻撃力 +%.0f%%", "跳过！所有宝石攻击力 +%.0f%%").format(passBonusPct))
         return true
     }
 
@@ -645,7 +667,7 @@ class Game(private val rng: Random = Random.Default) {
         if (gold < cost) return
         gold -= cost
         chanceLevel++
-        showMessage("보석 품질 레벨 $chanceLevel")
+        showMessage(tr("보석 품질 레벨 $chanceLevel", "Gem quality level $chanceLevel", "宝石品質レベル $chanceLevel", "宝石品质等级 $chanceLevel"))
     }
 
     internal fun addGold(amount: Int) {
@@ -679,6 +701,7 @@ class Game(private val rng: Random = Random.Default) {
         kv("bossDamage", bossDamage)
         kv("bossTime", bossTime)
         kv("battleTime", battleTime)
+        kv("route", routeOrder.joinToString(","))
         kv("cells", buildString { for (y in 0 until H) for (x in 0 until W) append(cells[x][y].ordinal) })
         for (x in 0 until W) for (y in 0 until H) {
             val t = towers[x][y] ?: continue
@@ -712,7 +735,12 @@ class Game(private val rng: Random = Random.Default) {
         val cellStr = map.getValue("cells")
         if (cellStr.length != W * H) return false
 
+        // 경로 순서가 없는 예전 저장은 기본 순서
+        val route = map["route"]?.split(',')?.map { it.toInt() } ?: CHECKPOINTS.indices.toList()
+        if (route.sorted() != CHECKPOINTS.indices.toList()) return false
+
         newGame()
+        setRoute(route)
         wave = map.getValue("wave").toInt()
         lives = map.getValue("lives").toInt()
         gold = map.getValue("gold").toInt()
@@ -747,10 +775,12 @@ class Game(private val rng: Random = Random.Default) {
         refreshHiddenGems()
         if (st == GameState.WAVE) {
             startWave()
-            showMessage("이어 하기 · 웨이브 $wave 처음부터 다시 시작")
+            showMessage(tr("이어 하기 · 웨이브 $wave 처음부터 다시 시작", "Continue · Restarting wave $wave from the beginning", "つづきから · ウェーブ $wave を最初からやり直し", "继续游戏 · 从头重新开始第 $wave 波"))
         } else {
             state = st
-            showMessage(if (st == GameState.BUILD_CHOOSE) "이어 하기 · 남길 보석 하나를 눌러 선택하세요" else "이어 하기 · 보석 ${GEMS_PER_ROUND - roundGems.size}개를 더 배치하세요")
+            val left = GEMS_PER_ROUND - roundGems.size
+            showMessage(if (st == GameState.BUILD_CHOOSE) tr("이어 하기 · 남길 보석 하나를 눌러 선택하세요", "Continue · Tap one gem to keep", "つづきから · 残す宝石を1つタップしてください", "继续游戏 · 点击选择要保留的一颗宝石")
+                else tr("이어 하기 · 보석 ${left}개를 더 배치하세요", "Continue · Place $left more gem(s)", "つづきから · 宝石をあと${left}個置きましょう", "继续游戏 · 再放置${left}颗宝石"))
         }
         return true
     }
@@ -760,6 +790,9 @@ class Game(private val rng: Random = Random.Default) {
     /** 원하는 웨이브·골드·품질 레벨의 빈 건설 단계로 설정 */
     internal fun debugSetup(wave: Int, gold: Int, chanceLevel: Int, lives: Int = START_LIVES) {
         newGame()
+        // 스크린샷이 언어마다 같은 장면이 되도록 체크포인트는 기본 순서로
+        setRoute(CHECKPOINTS.indices.toList())
+        recalcPath()
         this.wave = wave
         this.gold = gold
         this.chanceLevel = chanceLevel
@@ -818,10 +851,10 @@ class Game(private val rng: Random = Random.Default) {
         val speedMul = 1f + min(extra * 0.004f, 0.5f)        // 최대 1.5배
         val bounty = 1 + w / 4
         return when {
-            w % 10 == 0 -> WaveInfo(1 + extra / 100, hp * 8f, 1.1f * speedMul, 1f, 20 + w, 5, flying = false, boss = true, label = "보스")
-            w % 4 == 0 -> WaveInfo(count, hp * 0.8f, 1.6f * speedMul, 1f, bounty, 1, flying = true, boss = false, label = "비행 (미로 무시)")
-            w % 5 == 3 -> WaveInfo(count, hp * 0.7f, 1.6f * 1.7f * speedMul, 0.6f, bounty, 1, flying = false, boss = false, label = "고속")
-            else -> WaveInfo(count, hp, 1.6f * speedMul, 1f, bounty, 1, flying = false, boss = false, label = "일반")
+            w % 10 == 0 -> WaveInfo(1 + extra / 100, hp * 8f, 1.1f * speedMul, 1f, 20 + w, 5, flying = false, boss = true, label = tr("보스", "Boss", "ボス", "首领"))
+            w % 4 == 0 -> WaveInfo(count, hp * 0.8f, 1.6f * speedMul, 1f, bounty, 1, flying = true, boss = false, label = tr("비행 (미로 무시)", "Flying (ignores maze)", "飛行 (迷路無視)", "飞行 (无视迷宫)"))
+            w % 5 == 3 -> WaveInfo(count, hp * 0.7f, 1.6f * 1.7f * speedMul, 0.6f, bounty, 1, flying = false, boss = false, label = tr("고속", "Fast", "高速", "高速"))
+            else -> WaveInfo(count, hp, 1.6f * speedMul, 1f, bounty, 1, flying = false, boss = false, label = tr("일반", "Normal", "通常", "普通"))
         }
     }
 
@@ -833,7 +866,7 @@ class Game(private val rng: Random = Random.Default) {
     fun waveInfo(w: Int): WaveInfo =
         if (w >= MAX_WAVE) {
             // 도착하면 남은 생명과 상관없이 게임 오버 (그냥 흘려보내고 승리하는 것을 막음)
-            WaveInfo(1, finalBossHp, 1.65f, 1f, 20 + w, START_LIVES, flying = false, boss = true, label = "최종 보스")
+            WaveInfo(1, finalBossHp, 1.65f, 1f, 20 + w, START_LIVES, flying = false, boss = true, label = tr("최종 보스", "Final Boss", "最終ボス", "最终首领"))
         } else {
             normalWave(w)
         }
@@ -844,7 +877,16 @@ class Game(private val rng: Random = Random.Default) {
         spawnTimer = 0.3f
         state = GameState.WAVE
         waveStartSave = encodeState()
-        showMessage("웨이브 $wave - ${currentWave.label}")
+        showMessage(tr("웨이브 $wave - ${currentWave.label}", "Wave $wave - ${currentWave.label}", "ウェーブ $wave - ${currentWave.label}", "第 $wave 波 - ${currentWave.label}"))
+    }
+
+    /** 언어를 바꾼 뒤 저장해 둔 이름·문구를 새 언어로 다시 만듦 */
+    fun refreshTexts() {
+        for (col in towers) for (t in col) t?.refresh()
+        refreshHiddenGems()
+        if (state == GameState.WAVE) currentWave = currentWave.copy(label = waveInfo(wave).label)
+        message = ""
+        messageTimer = 0f
     }
 
     private fun spawnEnemy() {
@@ -860,12 +902,12 @@ class Game(private val rng: Random = Random.Default) {
         if (wave >= MAX_WAVE) {
             state = GameState.VICTORY
             finish(cleared = true)
-            showMessage("모든 웨이브를 막아냈습니다!")
+            showMessage(tr("모든 웨이브를 막아냈습니다!", "You held off every wave!", "すべてのウェーブを防ぎきりました！", "你挡住了所有波次！"))
             return
         }
         wave++
         state = GameState.BUILD_PLACE
-        showMessage("웨이브 클리어! +${bonus}G · 보석 5개를 배치하세요")
+        showMessage(tr("웨이브 클리어! +${bonus}G · 보석 5개를 배치하세요", "Wave cleared! +${bonus}G · Place 5 gems", "ウェーブクリア！ +${bonus}G · 宝石を5個置きましょう", "波次清除！ +${bonus}G · 请放置5颗宝石"))
     }
 
     private fun finish(cleared: Boolean) {
@@ -880,7 +922,7 @@ class Game(private val rng: Random = Random.Default) {
             lives = 0
             state = GameState.GAME_OVER
             finish(cleared = false)
-            showMessage("생명이 모두 소진되었습니다")
+            showMessage(tr("생명이 모두 소진되었습니다", "You ran out of lives", "ライフが尽きました", "生命已耗尽"))
         }
     }
 
@@ -984,6 +1026,7 @@ class Game(private val rng: Random = Random.Default) {
             .sortedByDescending { it.progress } // 가장 멀리 간 적 우선
             .take(s.targets)
         if (targets.isEmpty()) return
+        sounds?.attack(t.type)
         for (e in targets) {
             var dmg = s.damage
             var crit = false
@@ -1000,6 +1043,7 @@ class Game(private val rng: Random = Random.Default) {
         if (!target.dead) {
             val dealt = hit(src, target, dmg)
             if (dealt > 0f) addDamageText(target.x, target.y, dealt, crit)
+            if (crit && dealt > 0f) sounds?.criticalHit(src.type)
         }
         val s = src.stats
         if (s.splashRadius > 0f) {
@@ -1070,6 +1114,7 @@ class Game(private val rng: Random = Random.Default) {
             e.dead = true
             if (src != null) src.kills++
             gold += e.bounty + (src?.stats?.bountyBonus ?: 0)
+            sounds?.enemyKilled(e.boss, e.flying)
         }
     }
 

@@ -3,20 +3,34 @@
 ## 파일 구성
 ```
 store/
-├─ fastlane/metadata/android/ko-KR/      ← Play Console에 그대로 복사 (fastlane supply 형식)
-│  ├─ title.txt                 앱 이름 (9자 / 최대 30자)
-│  ├─ short_description.txt     간단한 설명 (45자 / 최대 80자)
-│  ├─ full_description.txt      자세한 설명 (953자 / 최대 4000자)
-│  ├─ changelogs/1.txt          출시 노트 (versionCode 1)
+├─ fastlane/metadata/android/<언어>/     ← Play Console에 그대로 복사 (fastlane supply 형식)
+│  │                              언어: ko-KR(기본) · en-US · ja-JP · zh-CN
+│  ├─ title.txt                 앱 이름 (최대 30자)
+│  ├─ short_description.txt     간단한 설명 (최대 80자)
+│  ├─ full_description.txt      자세한 설명 (최대 4000자)
+│  ├─ changelogs/<versionCode>.txt  출시 노트 (최대 500자)
 │  └─ images/
-│     ├─ icon.png               앱 아이콘 512×512
-│     ├─ featureGraphic.png     그래픽 이미지 1024×500
-│     └─ phoneScreenshots/      휴대전화 스크린샷 1920×1080 × 4장
+│     ├─ icon.png               앱 아이콘 512×512 (모든 언어 같음)
+│     ├─ featureGraphic.png     그래픽 이미지 1024×500 (언어별 제목)
+│     └─ phoneScreenshots/      휴대전화 스크린샷 1920×1080 × 6장 (언어별 화면·캡션)
 ├─ privacy-policy.md            개인정보처리방침 원문
 ├─ privacy/index.html           개인정보처리방침 공개용 웹페이지 (CONTACT_EMAIL 두 곳을 바꾼 뒤 호스팅)
-├─ screenshots-raw/             캡션 넣기 전 원본 스크린샷
-└─ tools/StoreArt.java          아이콘·그래픽·스크린샷 생성기
+├─ screenshots-raw/<ko|en|ja|zh>/  캡션 넣기 전 원본 스크린샷 (언어별)
+└─ tools/StoreArt.java          아이콘·그래픽·스크린샷 생성기 (언어별 캡션은 LOCALES)
 ```
+
+| 언어 | 앱 이름 | 간단한 설명 | 자세한 설명 |
+|---|---|---|---|
+| 한국어 ko-KR (기본) | 9자 | 45자 | 1602자 |
+| 영어 en-US | 17자 | 75자 | 3087자 |
+| 일본어 ja-JP | 11자 | 38자 | 1382자 |
+| 중국어(간체) zh-CN | 4자 | 29자 | 1042자 |
+
+### 번역 등록 방법 (Play Console)
+1. **성장 → 스토어 등록정보 → 기본 스토어 등록정보**에서 기본 언어(한국어) 내용을 먼저 입력
+2. 같은 화면의 **번역 관리 → 자체 번역 추가** → 영어(미국) en-US, 일본어 ja-JP, 중국어(간체) zh-CN 선택
+3. 언어마다 해당 폴더의 `title.txt`, `short_description.txt`, `full_description.txt`를 붙여 넣고, `images/`의 그래픽 이미지와 스크린샷 6장을 올림 (아이콘은 언어 공통)
+4. 출시 노트도 버전 출시 화면에서 언어마다 `changelogs/<versionCode>.txt` 내용을 넣음 (`<ko-KR>`, `<en-US>` … 태그 형식)
 
 ## 1. 기본 정보 (기본 스토어 등록정보)
 | 항목 | 입력값 |
@@ -27,7 +41,7 @@ store/
 | 자세한 설명 | `full_description.txt` |
 | 앱 아이콘 | `images/icon.png` |
 | 그래픽 이미지 | `images/featureGraphic.png` |
-| 휴대전화 스크린샷 | `images/phoneScreenshots/` 4장 (순서대로) |
+| 휴대전화 스크린샷 | `images/phoneScreenshots/` 6장 (파일 이름 순서대로) |
 | 앱 또는 게임 | 게임 |
 | 카테고리 | 전략 |
 | 태그(최대 5개) | 타워 디펜스, 전략, 퍼즐 전략, 오프라인, 싱글 플레이어 (Console 목록에 있는 것 중 선택) |
@@ -57,13 +71,21 @@ store/
 
 ## 스크린샷 다시 만들기
 화면이 바뀌면 debug 빌드의 스크린샷 전용 화면으로 다시 찍을 수 있습니다 (release 빌드에는 포함되지 않음).
+에뮬레이터(예: Pixel_10a)나 기기를 연결한 뒤 Git Bash에서:
 ```
 ./gradlew installDebug
-adb shell am start -n com.tambusrin.gemtower/.ScreenshotActivity --es scene maze     # maze | choose | recipes | boss
-adb exec-out screencap -p > store/screenshots-raw/maze.png                           # 장면마다 반복 (10초쯤 기다린 뒤)
-java store/tools/StoreArt.java store/screenshots-raw store/fastlane/metadata/android/ko-KR/images
+for l in ko en ja zh; do
+  mkdir -p store/screenshots-raw/$l
+  for s in title maze choose recipes boss records; do
+    adb shell am start -S -n com.tambusrin.gemtower/.ScreenshotActivity --es scene $s --es lang $l
+    case $s in maze|boss) sleep 14;; *) sleep 4;; esac      # 전투 장면은 적이 나올 때까지 기다림
+    adb exec-out screencap -p > store/screenshots-raw/$l/$s.png
+  done
+done
+java store/tools/StoreArt.java store/screenshots-raw store/fastlane/metadata/android
 ```
-캡션 문구는 `StoreArt.java`의 `SHOTS`에서 바꿀 수 있습니다.
+- 스크린샷 장면은 체크포인트를 기본 순서(1→5)로 고정해서, 언어가 달라도 같은 미로가 찍힙니다.
+- 캡션과 그래픽 이미지 문구는 `StoreArt.java`의 `LOCALES`에서 바꿀 수 있습니다. 언어마다 Windows 기본 글꼴(맑은 고딕, Segoe UI, Yu Gothic UI, Microsoft YaHei)을 쓰고, 글꼴이 그 언어 글자를 못 그리면 멈춥니다.
 
 ## 개인정보처리방침 페이지 올리기 (GitHub Pages)
 1. `store/privacy/index.html`에서 `CONTACT_EMAIL` 두 곳을 실제 이메일로 바꿈

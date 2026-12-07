@@ -11,19 +11,29 @@ import java.nio.ByteOrder
 
 /**
  * 배경 음악. 곡은 코드로 합성하고(처음 한 번, 백그라운드), 결과를 백업 제외 내부 저장소에 캐시해 다음 실행부터 바로 재생.
- * 켜기/끄기 설정은 기기에 저장됨.
+ * 음량 설정은 기기에 저장됨 (0 = 끔).
  */
 class BgmPlayer(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val cacheFile = File(context.noBackupFilesDir, "bgm_v${DungeonTrack.VERSION}_$SAMPLE_RATE.pcm")
     private val lock = Object()
 
-    var enabled = prefs.getBoolean(KEY_ENABLED, true)
+    /** 배경 음악 음량 0~1 (0 = 끔). 예전 켜기/끄기 설정에서 껐던 사람은 0으로 시작 */
+    var volume: Float = if (!prefs.getBoolean(KEY_ENABLED, true)) 0f else prefs.getFloat(KEY_VOLUME, 1f).coerceIn(0f, 1f)
         set(v) {
-            field = v
-            prefs.edit().putBoolean(KEY_ENABLED, v).apply()
+            field = v.coerceIn(0f, 1f)
+            prefs.edit().putFloat(KEY_VOLUME, field).putBoolean(KEY_ENABLED, true).apply()
+            track?.setVolume(trackVolume())
             update()
         }
+
+    val enabled get() = volume > 0f
+
+    /** 사람 귀는 크기를 로그로 느끼므로 슬라이더 값을 제곱해 씀 */
+    private fun trackVolume() = VOLUME * volume * volume
+
+    /** 재생 중인 트랙 (음량을 바로 바꾸기 위해) */
+    @Volatile private var track: AudioTrack? = null
 
     @Volatile private var pcm: ShortArray? = null
     @Volatile private var resumed = false
@@ -114,7 +124,8 @@ class BgmPlayer(context: Context) {
             return
         }
         try {
-            track.setVolume(VOLUME)
+            track.setVolume(trackVolume())
+            this.track = track
             track.play()
             val chunk = 4096
             while (gen == generation) {
@@ -127,6 +138,7 @@ class BgmPlayer(context: Context) {
             track.pause()
             track.flush()
         } finally {
+            if (this.track === track) this.track = null
             track.release()
         }
     }
@@ -137,6 +149,7 @@ class BgmPlayer(context: Context) {
     private companion object {
         const val SAMPLE_RATE = 32000
         const val KEY_ENABLED = "bgm"
+        const val KEY_VOLUME = "bgm_volume"
         const val VOLUME = 0.55f
         val EXPECTED_SHORTS = (60.0 / DungeonTrack.BPM * 4 * DungeonTrack.BARS * SAMPLE_RATE).toInt() * 2
     }

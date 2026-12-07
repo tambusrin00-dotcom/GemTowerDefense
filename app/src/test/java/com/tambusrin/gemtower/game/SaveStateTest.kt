@@ -11,7 +11,7 @@ import kotlin.random.Random
 class SaveStateTest {
     @Test
     fun buildPhaseRoundTrips() {
-        val g = Game(Random(3))
+        val g = Game(Random(3), routeRng = null)
         g.debugSetup(wave = 7, gold = 123, chanceLevel = 2, lives = 11)
         val kept = g.debugKeptGem(Cell(5, 5), GemType.RUBY, GemQuality.FLAWLESS)
         kept.kills = 9
@@ -20,7 +20,7 @@ class SaveStateTest {
         g.placeGem(Cell(3, 3), GemType.SAPPHIRE, GemQuality.NORMAL, hidden = false)
         g.placeGem(Cell(3, 4), GemType.EMERALD, GemQuality.CHIPPED, hidden = false)
 
-        val loaded = Game(Random(9))
+        val loaded = Game(Random(9), routeRng = null)
         assertTrue(loaded.loadState(g.saveState()!!))
         assertEquals(GameState.BUILD_PLACE, loaded.state)
         assertEquals(7, loaded.wave)
@@ -39,7 +39,7 @@ class SaveStateTest {
 
     @Test
     fun midWaveRestartsFromWaveStart() {
-        val g = Game(Random(4))
+        val g = Game(Random(4), routeRng = null)
         g.debugSetup(wave = 3, gold = 50, chanceLevel = 0)
         g.debugKeptGem(Cell(18, 18), GemType.TOPAZ, GemQuality.NORMAL, SpecialKind.FROST_SPIRE, level = 2)
         assertTrue(g.passRound())
@@ -59,7 +59,7 @@ class SaveStateTest {
 
     @Test
     fun badDataIsRejectedWithoutChangingGame() {
-        val g = Game(Random(1))
+        val g = Game(Random(1), routeRng = null)
         g.debugSetup(wave = 4, gold = 10, chanceLevel = 0)
         assertFalse(g.loadState("garbage"))
         assertFalse(g.loadState("v=1\nstate=BUILD_PLACE\n"))
@@ -68,7 +68,7 @@ class SaveStateTest {
 
     @Test
     fun finishedGameHasNoSave() {
-        val g = Game(Random(1))
+        val g = Game(Random(1), routeRng = null)
         g.debugSetup(wave = 1, gold = 0, chanceLevel = 0, lives = 1)
         assertNotNull(g.saveState())
         g.debugStartWave()

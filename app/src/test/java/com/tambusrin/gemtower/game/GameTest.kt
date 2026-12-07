@@ -11,7 +11,7 @@ import kotlin.random.Random
 
 class GameTest {
 
-    private fun newGame() = Game(Random(42))
+    private fun newGame() = Game(Random(42), routeRng = null)
 
     /** 경로에서 멀리 떨어진 빈 칸들 (배치 테스트용) */
     private fun freeCells(g: Game): List<Cell> {
@@ -37,11 +37,11 @@ class GameTest {
         val g = newGame()
         val path = g.groundPath
         assertTrue(path.isNotEmpty())
-        assertEquals(Game.WAYPOINTS.first(), path.first())
-        assertEquals(Game.WAYPOINTS.last(), path.last())
+        assertEquals(g.waypoints.first(), path.first())
+        assertEquals(g.waypoints.last(), path.last())
         var idx = 0
-        for (c in path) if (idx < Game.WAYPOINTS.size && c == Game.WAYPOINTS[idx]) idx++
-        assertEquals(Game.WAYPOINTS.size, idx)
+        for (c in path) if (idx < g.waypoints.size && c == g.waypoints[idx]) idx++
+        assertEquals(g.waypoints.size, idx)
         // 인접한 칸으로만 이동
         for (i in 1 until path.size) {
             val d = kotlin.math.abs(path[i].x - path[i - 1].x) + kotlin.math.abs(path[i].y - path[i - 1].y)

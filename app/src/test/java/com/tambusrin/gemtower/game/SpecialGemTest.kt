@@ -76,7 +76,7 @@ class SpecialGemTest {
 
     /** 경로 바로 옆에 특수 보석 하나를 두고 웨이브를 시작한 게임 */
     private fun gameWithSpecial(kind: SpecialKind, seed: Int = 7): Pair<Game, Tower> {
-        val g = Game(Random(seed))
+        val g = Game(Random(seed), routeRng = null)
         val path = g.groundPath.toSet()
         val beside = g.groundPath.drop(5).flatMap {
             listOf(Cell(it.x + 1, it.y), Cell(it.x - 1, it.y), Cell(it.x, it.y + 1), Cell(it.x, it.y - 1))

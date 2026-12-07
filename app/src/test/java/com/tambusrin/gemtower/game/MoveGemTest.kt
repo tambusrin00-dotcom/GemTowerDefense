@@ -14,7 +14,7 @@ class MoveGemTest {
 
     /** 구석에 보석 5개 → 첫 번째를 특수 보석으로 남기고 웨이브 1을 끝낸 상태 (건설 단계, 골드 있음) */
     private fun afterFirstWave(): Game {
-        val g = Game(Random(3))
+        val g = Game(Random(3), routeRng = null)
         corner.forEach { g.placeGem(it, GemType.RUBY, GemQuality.CHIPPED) }
         val t = g.towerAt(corner[0])!!
         t.setGem(t.type, t.quality, SpecialKind.SUNBURST_CORE)
@@ -170,7 +170,7 @@ class MoveGemTest {
 
     @Test
     fun cannotMoveDuringWaveOrWithoutGold() {
-        val g = Game(Random(3))
+        val g = Game(Random(3), routeRng = null)
         corner.forEach { g.placeGem(it, GemType.RUBY, GemQuality.CHIPPED) }
         val t = g.towerAt(corner[0])!!
         t.setGem(t.type, t.quality, SpecialKind.SUNBURST_CORE)

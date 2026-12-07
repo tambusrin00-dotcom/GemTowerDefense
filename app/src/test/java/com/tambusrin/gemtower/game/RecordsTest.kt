@@ -81,7 +81,7 @@ class RecordsTest {
 
     @Test
     fun gameReportsResultOnceWhenFinished() {
-        val g = Game(Random(3))
+        val g = Game(Random(3), routeRng = null)
         val out = ArrayList<GameRecord>()
         g.onFinished = { out.add(it) }
         g.debugSetup(wave = Game.MAX_WAVE, gold = 7, chanceLevel = 0, lives = 20)
@@ -101,7 +101,7 @@ class RecordsTest {
 
     @Test
     fun bossDamageIsCounted() {
-        val g = Game(Random(3))
+        val g = Game(Random(3), routeRng = null)
         var result: GameRecord? = null
         g.onFinished = { result = it }
         g.debugSetup(wave = Game.MAX_WAVE, gold = 0, chanceLevel = 0, lives = 20)
@@ -123,7 +123,7 @@ class RecordsTest {
 
     @Test
     fun earlierBossWavesDoNotCount() {
-        val g = Game(Random(3))
+        val g = Game(Random(3), routeRng = null)
         var result: GameRecord? = null
         g.onFinished = { result = it }
         g.debugSetup(wave = 10, gold = 0, chanceLevel = 0, lives = 1)

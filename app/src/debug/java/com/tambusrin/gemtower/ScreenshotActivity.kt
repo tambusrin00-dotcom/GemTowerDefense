@@ -15,6 +15,8 @@ import com.tambusrin.gemtower.game.GemQuality.FLAWED
 import com.tambusrin.gemtower.game.GemQuality.FLAWLESS
 import com.tambusrin.gemtower.game.GemQuality.NORMAL
 import com.tambusrin.gemtower.game.GemType
+import com.tambusrin.gemtower.game.I18n
+import com.tambusrin.gemtower.game.Lang
 import com.tambusrin.gemtower.game.GemType.AMETHYST
 import com.tambusrin.gemtower.game.GemType.DIAMOND
 import com.tambusrin.gemtower.game.GemType.EMERALD
@@ -26,7 +28,7 @@ import kotlin.random.Random
 
 /**
  * 스토어 스크린샷 촬영용 화면 (debug 빌드에만 포함됨).
- * adb shell am start -n com.tambusrin.gemtower/.ScreenshotActivity --es scene title|maze|choose|recipes|boss|records
+ * adb shell am start -S -n com.tambusrin.gemtower/.ScreenshotActivity --es scene title|maze|choose|recipes|boss|records --es lang ko|en|ja|zh
  */
 class ScreenshotActivity : Activity() {
     private lateinit var view: GameView
@@ -51,6 +53,8 @@ class ScreenshotActivity : Activity() {
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
+        // 촬영할 언어 (--es lang ko|en|ja|zh). 저장하지 않고 이번 실행에만 씀
+        Lang.ofCode(intent.getStringExtra("lang"))?.let { I18n.lang = it }
         view = GameView(this)
         view.debugStartZoomFit()
         view.debugSkipTitle(keepRecords = intent.getStringExtra("scene") == "finale")

@@ -63,23 +63,38 @@ object Leaderboard {
 
     /** 공유할 1위 기록 문구. 끝에 다운로드 링크가 붙는다. */
     fun shareText(r: GameRecord, downloadUrl: String): String = buildString {
-        appendLine("💎 보석 타워 디펜스 내 1위 기록!")
-        appendLine(if (r.cleared) "🏆 최종 보스 처치, 게임 클리어" else "🌊 도달 웨이브: ${r.wave}")
+        appendLine(tr("💎 보석 타워 디펜스 내 1위 기록!", "💎 My #1 record in Gem Tower Defense!",
+            "💎 宝石タワーディフェンス 自己ベスト！", "💎 我在宝石塔防中的最佳纪录！"))
+        appendLine(if (r.cleared) tr("🏆 최종 보스 처치, 게임 클리어", "🏆 Final boss defeated, game cleared",
+            "🏆 最終ボス撃破、ゲームクリア", "🏆 击败最终首领，通关")
+        else tr("🌊 도달 웨이브: ${r.wave}", "🌊 Wave reached: ${r.wave}", "🌊 到達ウェーブ: ${r.wave}", "🌊 到达波次: ${r.wave}"))
+        val total = formatTime(r.totalTime)
         if (r.wave >= Game.MAX_WAVE) {
-            appendLine("⚔️ 최종 보스 피해: ${formatDamage(r.bossDamage)}")
-            appendLine("⏱️ 보스 시간: ${formatTime(r.bossTime)} · 총 시간: ${formatTime(r.totalTime)}")
+            val dmg = formatDamage(r.bossDamage)
+            val boss = formatTime(r.bossTime)
+            appendLine(tr("⚔️ 최종 보스 피해: $dmg", "⚔️ Final boss damage: $dmg", "⚔️ 最終ボスへのダメージ: $dmg", "⚔️ 对最终首领伤害: $dmg"))
+            appendLine(tr("⏱️ 보스 시간: $boss · 총 시간: $total", "⏱️ Boss time: $boss · Total time: $total",
+                "⏱️ ボス時間: $boss · 総時間: $total", "⏱️ 首领用时: $boss · 总用时: $total"))
         } else {
-            appendLine("⏱️ 총 시간: ${formatTime(r.totalTime)}")
+            appendLine(tr("⏱️ 총 시간: $total", "⏱️ Total time: $total", "⏱️ 総時間: $total", "⏱️ 总用时: $total"))
         }
-        appendLine("❤️ 남은 생명: ${r.lives} · 💰 남은 골드: ${r.gold}G")
+        appendLine(tr("❤️ 남은 생명: ${r.lives} · 💰 남은 골드: ${r.gold}G", "❤️ Lives left: ${r.lives} · 💰 Gold left: ${r.gold}G",
+            "❤️ 残りライフ: ${r.lives} · 💰 残りゴールド: ${r.gold}G", "❤️ 剩余生命: ${r.lives} · 💰 剩余金币: ${r.gold}G"))
         appendLine()
-        appendLine("이 기록을 깰 수 있을까요? 지금 다운로드 👇")
+        appendLine(tr("이 기록을 깰 수 있을까요? 지금 다운로드 👇", "Can you beat this record? Download now 👇",
+            "この記録を超えられる？今すぐダウンロード 👇", "你能打破这个纪录吗？立即下载 👇"))
         append(downloadUrl)
     }
 
-    /** 1만 미만은 그대로, 그 이상은 만·억·조·경·해 단위 */
+    /** 1만 미만은 그대로, 그 이상은 언어별 큰 수 단위 (한국어: 만·억·조·경·해, 영어: K·M·B·T·Qa·Qi) */
     fun formatDamage(d: Double): String {
-        val units = listOf(1e20 to "해", 1e16 to "경", 1e12 to "조", 1e8 to "억", 1e4 to "만")
+        val units = when (I18n.lang) {
+            Lang.KO -> listOf(1e20 to "해", 1e16 to "경", 1e12 to "조", 1e8 to "억", 1e4 to "만")
+            Lang.JA -> listOf(1e20 to "垓", 1e16 to "京", 1e12 to "兆", 1e8 to "億", 1e4 to "万")
+            Lang.ZH -> listOf(1e20 to "垓", 1e16 to "京", 1e12 to "兆", 1e8 to "亿", 1e4 to "万")
+            Lang.EN -> listOf(1e18 to "Qi", 1e15 to "Qa", 1e12 to "T", 1e9 to "B", 1e6 to "M", 1e3 to "K")
+        }
+        if (d < 1e4) return String.format(Locale.US, "%,d", d.toLong())
         for ((v, u) in units) if (d >= v) return String.format(Locale.US, "%.2f%s", d / v, u)
         return String.format(Locale.US, "%,d", d.toLong())
     }
