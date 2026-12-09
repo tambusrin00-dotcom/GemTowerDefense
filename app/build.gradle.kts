@@ -15,6 +15,16 @@ val signingPropsFile: File = file(
 val signingProps = Properties().apply {
     if (signingPropsFile.isFile) signingPropsFile.inputStream().use { load(it) }
 }
+// AdMob ID. 기본값은 구글 공식 테스트 ID (테스트 광고만 나옴).
+// 실제 ID는 gradle.properties 또는 ~/.gradle/gradle.properties 에
+//   gemtower.admob.appId=ca-app-pub-XXXX~YYYY
+//   gemtower.admob.interstitialId=ca-app-pub-XXXX/ZZZZ
+// 로 넣으면 release 빌드에만 쓰임 (debug 빌드는 항상 테스트 ID → 내 광고를 눌러 계정이 정지되는 일 방지).
+val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
+val testAdmobInterstitialId = "ca-app-pub-3940256099942544/1033173712"
+val admobAppId = providers.gradleProperty("gemtower.admob.appId").orNull ?: testAdmobAppId
+val admobInterstitialId = providers.gradleProperty("gemtower.admob.interstitialId").orNull ?: testAdmobInterstitialId
+
 val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
     .all { !signingProps.getProperty(it).isNullOrBlank() }
 
@@ -47,7 +57,16 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = testAdmobAppId
+            resValue("string", "admob_interstitial_id", testAdmobInterstitialId)
+        }
         release {
+            manifestPlaceholders["admobAppId"] = admobAppId
+            resValue("string", "admob_interstitial_id", admobInterstitialId)
+            if (admobInterstitialId == testAdmobInterstitialId) {
+                logger.warn("GemTower: 실제 AdMob ID가 없어 release 빌드가 테스트 광고 ID를 씁니다")
+            }
             // 서명 파일이 없는 PC에서는 서명 없이 빌드됨 (빌드 자체는 실패하지 않음)
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
@@ -61,6 +80,9 @@ android {
             }
         }
     }
+    buildFeatures {
+        resValues = true   // admob_interstitial_id 문자열을 빌드 종류별로 만듦
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -71,6 +93,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
+    implementation(libs.play.services.ads)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

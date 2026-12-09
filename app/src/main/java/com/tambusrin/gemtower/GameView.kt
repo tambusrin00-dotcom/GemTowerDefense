@@ -1389,6 +1389,9 @@ class GameView(context: Context) : View(context) {
         lastSavedWave = game.wave
     }
 
+    /** 시작 화면의 "게임 시작" 전에 끼워 넣을 동작 (MainActivity가 전면 광고를 연결). 없으면 바로 시작 */
+    var beforeStart: ((then: () -> Unit) -> Unit)? = null
+
     private fun startGame() {
         game.newGame()
         clearSave()
@@ -1533,7 +1536,10 @@ class GameView(context: Context) : View(context) {
             menuButton(c, RectF(colX, y, colX + colW, y + bh), tr("⟳  이어 하기", "⟳  Continue", "⟳  つづきから", "⟳  继续游戏") + (w?.let { tr(" (웨이브 $it)", " (wave $it)", " (ウェーブ $it)", " (第 $it 波)") } ?: ""), 0xFFE0A030.toInt(), 0xFF9A6514.toInt()) { continueGame() }
             y += bh + dp(10f)
         }
-        menuButton(c, RectF(colX, y, colX + colW, y + bh), if (saved != null) tr("▶  새 게임", "▶  New game", "▶  新しいゲーム", "▶  新游戏") else tr("▶  게임 시작", "▶  Start game", "▶  ゲーム開始", "▶  开始游戏"), 0xFF43B873.toInt(), 0xFF23774A.toInt()) { startGame() }
+        menuButton(c, RectF(colX, y, colX + colW, y + bh), if (saved != null) tr("▶  새 게임", "▶  New game", "▶  新しいゲーム", "▶  新游戏") else tr("▶  게임 시작", "▶  Start game", "▶  ゲーム開始", "▶  开始游戏"), 0xFF43B873.toInt(), 0xFF23774A.toInt()) {
+            val gate = beforeStart
+            if (gate == null) startGame() else gate { if (screen == Screen.TITLE) startGame() }
+        }
         y += bh + dp(10f)
         menuButton(c, RectF(colX, y, colX + colW, y + bh), tr("★  기록 TOP ${Leaderboard.SIZE}", "★  Top ${Leaderboard.SIZE} records", "★  記録 TOP ${Leaderboard.SIZE}", "★  纪录 TOP ${Leaderboard.SIZE}"), 0xFF4A4F8C.toInt(), 0xFF2D3060.toInt()) {
             recordsScroll = 0f

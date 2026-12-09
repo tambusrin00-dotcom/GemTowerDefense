@@ -25,6 +25,8 @@ class MainActivity : Activity() {
         gameView.bgm = bgm
         sfx = SoundPlayer(this)
         gameView.sfx = sfx
+        val ads = AdManager(this)
+        gameView.beforeStart = { then -> ads.showThen(then) }
         setContentView(gameView)
     }
 
