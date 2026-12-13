@@ -35,5 +35,5 @@ Pinch with two fingers to zoom and drag to move the board. Hide the right panel 
 • Play offline, no internet needed
 • Available in 한국어 · English · 日本語 · 简体中文
 • 1x / 3x / 6x speed
-• Skip placing a round to give all gems +1% damage
+• Skip placing a round to give all gems +10% damage
 • Break unwanted gems for free and redesign your maze

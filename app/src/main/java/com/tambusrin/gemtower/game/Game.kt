@@ -187,7 +187,7 @@ class Game(private val rng: Random = Random.Default, private val routeRng: Rando
         const val ENDLESS_FROM = 30        // 이 웨이브 이후로 난이도가 계속 상승
         const val ENDLESS_HP_GROWTH = 1.08f   // 30웨이브 이후 웨이브마다 체력 +8%
         const val DOUBLE_EVERY = 5             // 30웨이브 이후 이 주기마다 체력 2배
-        const val PASS_BONUS_PCT = 1f          // 패스 1회당 공격력 상승(%)
+        const val PASS_BONUS_PCT = 10f         // 패스 1회당 공격력 상승(%)
         const val START_LIVES = 20
         const val ROCK_REMOVE_COST = 10
         const val MOVE_COST = 15
@@ -256,7 +256,7 @@ class Game(private val rng: Random = Random.Default, private val routeRng: Rando
     val remainingEnemies get() = enemies.size + toSpawn
     val isBuildState get() = state == GameState.BUILD_PLACE || state == GameState.BUILD_CHOOSE
 
-    /** 보석 배치를 패스한 횟수. 패스 1회당 모든 보석 공격력 +1% */
+    /** 보석 배치를 패스한 횟수. 패스 1회당 모든 보석 공격력 +10% */
     var passCount = 0; private set
     val passBonusPct get() = passCount * PASS_BONUS_PCT
     private val passMultiplier get() = 1f + passBonusPct / 100f

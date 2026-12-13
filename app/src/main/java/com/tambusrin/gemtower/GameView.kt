@@ -465,8 +465,8 @@ class GameView(context: Context) : View(context) {
     private fun passAct(): Act? {
         if (!game.canPass) return null
         val armed = System.currentTimeMillis() < passArmedUntil
-        val label = if (armed) tr("정말 패스? (바로 전투 시작)", "Really pass? (battle starts now)", "本当にパス？(すぐ戦闘開始)", "确定跳过？(立即开始战斗)") else tr("배치 패스 (공격력 +1%)", "Skip placing (+1% damage)", "配置パス (攻撃力 +1%)", "跳过放置 (攻击力 +1%)")
-        return Act(label, if (armed) tr("정말 패스?", "Really pass?", "本当にパス？", "确定跳过？") else tr("패스 +1%", "Pass +1%", "パス +1%", "跳过 +1%"), true, if (armed) BTN_RED else BTN_TEAL) {
+        val label = if (armed) tr("정말 패스? (바로 전투 시작)", "Really pass? (battle starts now)", "本当にパス？(すぐ戦闘開始)", "确定跳过？(立即开始战斗)") else tr("배치 패스 (공격력 +10%)", "Skip placing (+10% damage)", "配置パス (攻撃力 +10%)", "跳过放置 (攻击力 +10%)")
+        return Act(label, if (armed) tr("정말 패스?", "Really pass?", "本当にパス？", "确定跳过？") else tr("패스 +10%", "Pass +10%", "パス +10%", "跳过 +10%"), true, if (armed) BTN_RED else BTN_TEAL) {
             if (System.currentTimeMillis() < passArmedUntil) {
                 passArmedUntil = 0L
                 game.passRound()
