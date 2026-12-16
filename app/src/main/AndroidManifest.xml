@@ -7,6 +7,7 @@
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 
     <application
+        android:name=".GemTowerApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -20,6 +21,18 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-9927010389557636~9583174995" />
+
+        <!-- WorkManager 기본 자동 초기화를 끄고, GemTowerApp(Configuration.Provider)의 설정으로 필요할 때 초기화 -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

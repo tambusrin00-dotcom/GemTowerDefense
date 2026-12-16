@@ -1,0 +1,3 @@
+• Bigger bonus for skipping placement: all gems gain +10% damage per skip (was +1%)
+• A full-screen ad may appear before a new game starts
+• Fixed a crash on startup

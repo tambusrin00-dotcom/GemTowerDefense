@@ -38,8 +38,8 @@ android {
         applicationId = "com.tambusrin.gemtower"
         minSdk = 30
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.0.10"
+        versionCode = 12
+        versionName = "1.0.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -94,6 +94,9 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
     implementation(libs.play.services.ads)
+    // AdMob이 끌어오는 WorkManager(2.7.0)는 오래돼서 최신으로 올림.
+    // 초기화는 GemTowerApp에서 직접 설정 (DB를 못 열어도 앱이 죽지 않게).
+    implementation(libs.androidx.work.runtime)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
