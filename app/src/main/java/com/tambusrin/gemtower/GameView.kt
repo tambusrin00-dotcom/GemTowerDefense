@@ -93,6 +93,11 @@ class GameView(context: Context) : View(context) {
     private var showRecipes = false
     /** 옵션 창(소리·언어)이 열려 있는지 */
     private var showOptions = false
+    /** 일시 정지 창(재개·랭킹·새 게임·설정)이 열려 있는지. 열려 있는 동안 게임 멈춤 */
+    private var showPause = false
+    /** 배속 고르기 목록이 열려 있는지, 그리고 그 목록을 띄운 배속 버튼의 화면 위치 */
+    private var showSpeedMenu = false
+    private val speedAnchor = RectF()
     private val languageStore = LanguageStore(context)
     /** 부수기 확인 팝업을 띄운 칸 */
     private var confirmBreak: Cell? = null
@@ -107,6 +112,8 @@ class GameView(context: Context) : View(context) {
     // ---- 시작 화면 / 기록 ----
     private enum class Screen { TITLE, RECORDS, GAME }
     private var screen = Screen.TITLE
+    /** 기록 화면에서 "돌아가기"를 누르면 갈 화면 (일시 정지 창에서 열었으면 게임으로) */
+    private var recordsBack = Screen.TITLE
     private val recordStore = RecordStore(context)
     private var records = recordStore.load()
     private val saveStore = SaveStore(context)
@@ -295,7 +302,7 @@ class GameView(context: Context) : View(context) {
         if (lastFrameNanos != 0L) {
             val dt = ((nanos - lastFrameNanos) / 1e9f).coerceIn(0f, 0.1f)
             if (screen != Screen.GAME) menuTime += dt
-            if (screen == Screen.GAME && !showOptions) {  // 옵션 창이 열려 있으면 게임 멈춤
+            if (screen == Screen.GAME && !showOptions && !showPause) {  // 옵션·일시 정지 창이 열려 있으면 게임 멈춤
                 game.update(dt * speed)
                 game.tickUi(dt)
                 autoSave()
@@ -413,8 +420,9 @@ class GameView(context: Context) : View(context) {
         val bh = dp(34f)
         val x = viewRect.right - dp(8f) - w
         var y = viewRect.top + dp(8f)
-        // "패널 보기"는 고정, 그 아래는 화면보다 길면 위아래로 스크롤
-        button(c, RectF(x, y, x + w, y + bh), tr("« 패널 보기", "« Show panel", "« パネル表示", "« 显示面板"), color = SIDE_BTN, action = ::togglePanel)
+        // "패널 보기"·정지는 고정, 그 아래는 화면보다 길면 위아래로 스크롤
+        button(c, RectF(x, y, x + w - bh - gap, y + bh), tr("« 패널 보기", "« Show panel", "« パネル表示", "« 显示面板"), color = SIDE_BTN, action = ::togglePanel)
+        pauseButton(c, RectF(x + w - bh, y, x + w, y + bh), SIDE_BTN)
         y += bh + gap
         sideRect.set(x - dp(4f), y, viewRect.right, viewRect.bottom - dp(4f))
         val top = y
@@ -438,7 +446,11 @@ class GameView(context: Context) : View(context) {
         y += bh + gap
         val bw2 = (w - gap) / 2f
         qualityAct()?.let { row(it.short, it.enabled, it.color, it.action) }
-        btn(x, x + bw2, "${speed}x", true, if (speed > 1) BTN_GOLD else SIDE_BTN) { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size] }
+        val anchorTop = y + dy
+        btn(x, x + bw2, "${speed}x ▾", true, if (speed > 1) BTN_GOLD else SIDE_BTN) {
+            speedAnchor.set(x, anchorTop, x + bw2, anchorTop + bh)
+            showSpeedMenu = true
+        }
         btn(x + bw2 + gap, x + w, tr("조합법", "Recipes", "レシピ", "配方"), true, SIDE_BTN) { showRecipes = true }
         y += bh + gap * 2
 
@@ -519,8 +531,106 @@ class GameView(context: Context) : View(context) {
         drawBoardOverlay(canvas)
         canvas.restore()
         if (!panelHidden) drawPanel(canvas)
+        drawSpeedMenu(canvas)
         drawBreakConfirm(canvas)
+        drawPauseMenu(canvas)
         drawOptions(canvas)
+    }
+
+    /** 정지(일시 정지) 버튼: 두 줄 막대 모양 */
+    private fun pauseButton(c: Canvas, r: RectF, color: Int) {
+        button(c, r, "", color = color) {
+            showSpeedMenu = false
+            newGameArmedUntil = 0L
+            showPause = true
+        }
+        val h = min(r.width(), r.height()) * 0.42f
+        val bw = h * 0.32f
+        val cx = r.centerX()
+        val cy = r.centerY()
+        fill.color = Color.WHITE
+        c.drawRoundRect(cx - bw * 1.6f, cy - h / 2f, cx - bw * 0.6f, cy + h / 2f, dp(1.5f), dp(1.5f), fill)
+        c.drawRoundRect(cx + bw * 0.6f, cy - h / 2f, cx + bw * 1.6f, cy + h / 2f, dp(1.5f), dp(1.5f), fill)
+    }
+
+    /** 배속 버튼 위(공간이 없으면 아래)에 뜨는 배속 목록. 밖을 누르면 닫힘 */
+    private fun drawSpeedMenu(c: Canvas) {
+        if (!showSpeedMenu) return
+        buttons.clear()
+        buttons.add(Button(RectF(0f, 0f, width.toFloat(), height.toFloat()), true, silent = true) { showSpeedMenu = false })
+        val pad = dp(6f)
+        val ih = dp(38f)
+        val gap = dp(4f)
+        val w = max(speedAnchor.width(), dp(76f))
+        val h = pad * 2 + ih * SPEEDS.size + gap * (SPEEDS.size - 1)
+        var top = speedAnchor.top - gap - h
+        if (top < safeT + dp(4f)) top = min(speedAnchor.bottom + gap, height - safeB - dp(4f) - h)
+        val l = speedAnchor.left.coerceIn(safeL + dp(4f), max(safeL + dp(4f), width - safeR - dp(4f) - w))
+        val box = RectF(l, top, l + w, top + h)
+        buttons.add(Button(RectF(box), true, silent = true) {})
+        fill.color = 0xF21E222B.toInt()
+        c.drawRoundRect(box, dp(10f), dp(10f), fill)
+        stroke.color = 0xFF555B6A.toInt()
+        stroke.strokeWidth = dp(1.5f)
+        c.drawRoundRect(box, dp(10f), dp(10f), stroke)
+        SPEEDS.forEachIndexed { i, s ->
+            val y = top + pad + i * (ih + gap)
+            button(c, RectF(l + pad, y, l + w - pad, y + ih), (if (speed == s) "✓ " else "") + "${s}x", color = if (speed == s) BTN_GOLD else BTN) {
+                speed = s
+                showSpeedMenu = false
+            }
+        }
+    }
+
+    /** 일시 정지 창: 재개 · 랭킹 · 새 게임 · 설정. 열려 있는 동안 게임이 멈춤 */
+    private fun drawPauseMenu(c: Canvas) {
+        if (!showPause) return
+        buttons.clear()
+        fill.color = 0xAA000000.toInt()
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
+        buttons.add(Button(RectF(0f, 0f, width.toFloat(), height.toFloat()), true, silent = true) {})
+
+        val w = min(dp(320f), width - dp(32f))
+        val pad = dp(18f)
+        val inner = w - pad * 2
+        val bh = dp(46f)
+        val gap = dp(10f)
+        val titleH = dp(26f)
+        val h = pad + titleH + dp(12f) + bh * 2 + gap + pad
+        val l = (width - w) / 2f
+        val top = max(safeT + dp(8f), (height - h) / 2f)
+        val panel = RectF(l, top, l + w, top + h)
+        fill.color = 0xFF1E222B.toInt()
+        c.drawRoundRect(panel, dp(14f), dp(14f), fill)
+        stroke.color = 0xFF555B6A.toInt()
+        stroke.strokeWidth = dp(1.5f)
+        c.drawRoundRect(panel, dp(14f), dp(14f), stroke)
+
+        var y = top + pad
+        drawWrapped(c, tr("일시 정지", "Paused", "一時停止", "暂停"), l + pad, y, inner, dp(18f), Color.WHITE, bold = true)
+        y += titleH + dp(12f)
+
+        val bw = (inner - gap) / 2f
+        val x1 = l + pad
+        val x2 = x1 + bw + gap
+        button(c, RectF(x1, y, x1 + bw, y + bh), tr("▶ 재개", "▶ Resume", "▶ 再開", "▶ 继续"), color = BTN_GREEN) {
+            showPause = false
+        }
+        button(c, RectF(x2, y, x2 + bw, y + bh), tr("★ 랭킹", "★ Rankings", "★ ランキング", "★ 排行榜"), color = BTN_PURPLE) {
+            saveProgress()
+            recordsScroll = 0f
+            recordsBack = Screen.GAME
+            screen = Screen.RECORDS
+        }
+        y += bh + gap
+        val armed = System.currentTimeMillis() < newGameArmedUntil
+        button(c, RectF(x1, y, x1 + bw, y + bh), if (armed) tr("정말 새 게임?", "Really restart?", "本当に新しいゲーム？", "确定开新游戏？") else tr("새 게임", "New game", "新しいゲーム", "新游戏"), color = if (armed) BTN_RED else BTN) {
+            if (System.currentTimeMillis() < newGameArmedUntil) {
+                newGameArmedUntil = 0L
+                goTitle()
+            } else newGameArmedUntil = System.currentTimeMillis() + 3000L
+        }
+        button(c, RectF(x2, y, x2 + bw, y + bh), tr("⚙ 설정", "⚙ Settings", "⚙ 設定", "⚙ 设置")) { showOptions = true }
     }
 
     private fun drawBoard(c: Canvas) {
@@ -948,29 +1058,20 @@ class GameView(context: Context) : View(context) {
         // 하단 고정 버튼 영역
         val bh = dp(38f)
         val gap = dp(6f)
-        val footerTop = panelRect.bottom - pad - bh * 2 - gap
+        val footerTop = panelRect.bottom - pad - bh
         val quality = qualityAct()
         val qualityTop = footerTop - bh - gap
         quality?.let { a -> button(c, RectF(x, qualityTop, x + w, qualityTop + bh), a.label, a.enabled, a.color, action = a.action) }
-        val bw3 = (w - gap * 2) / 3f
-        SPEEDS.forEachIndexed { index, s ->
-            val l = x + index * (bw3 + gap)
-            button(c, RectF(l, footerTop, l + bw3, footerTop + bh), "${s}x", color = if (speed == s) BTN_GOLD else BTN) { speed = s }
+        // 배속(누르면 고르기) | 조합법 | 정지(누르면 일시 정지 창)
+        val sw = bh * 1.6f
+        val pw = bh * 1.2f
+        val speedRect = RectF(x, footerTop, x + sw, footerTop + bh)
+        button(c, speedRect, "${speed}x ▾", color = if (speed > 1) BTN_GOLD else BTN) {
+            speedAnchor.set(speedRect)
+            showSpeedMenu = true
         }
-        val bw2 = (w - gap) / 2f
-        val row2 = footerTop + bh + gap
-        // 조합법 | 옵션(톱니바퀴) | 새 게임
-        val mw = bh * 1.2f
-        val bwr = (w - mw - gap * 2) / 2f
-        button(c, RectF(x, row2, x + bwr, row2 + bh), if (showRecipes) tr("조합법 닫기", "Close recipes", "レシピを閉じる", "关闭配方") else tr("조합법", "Recipes", "レシピ", "配方")) { showRecipes = !showRecipes }
-        gearButton(c, RectF(x + bwr + gap, row2, x + bwr + gap + mw, row2 + bh))
-        val armed = System.currentTimeMillis() < newGameArmedUntil
-        button(c, RectF(x + bwr + mw + gap * 2, row2, x + w, row2 + bh), if (armed) tr("정말 새 게임?", "Really restart?", "本当に新しいゲーム？", "确定开新游戏？") else tr("새 게임", "New game", "新しいゲーム", "新游戏"), color = if (armed) BTN_RED else BTN) {
-            if (System.currentTimeMillis() < newGameArmedUntil) {
-                newGameArmedUntil = 0L
-                goTitle()
-            } else newGameArmedUntil = System.currentTimeMillis() + 3000L
-        }
+        button(c, RectF(x + sw + gap, footerTop, x + w - pw - gap, footerTop + bh), if (showRecipes) tr("조합법 닫기", "Close recipes", "レシピを閉じる", "关闭配方") else tr("조합법", "Recipes", "レシピ", "配方")) { showRecipes = !showRecipes }
+        pauseButton(c, RectF(x + w - pw, footerTop, x + w, footerTop + bh), BTN)
 
         // 스크롤 영역
         scrollRect.set(panelRect.left, y, panelRect.right, (if (quality != null) qualityTop else footerTop) - gap)
@@ -1273,7 +1374,7 @@ class GameView(context: Context) : View(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (screen != Screen.GAME) { onMenuTouch(e); return true }
         if (showOptions && sliderTouch(e)) return true
-        if (confirmBreak != null || showOptions) {
+        if (confirmBreak != null || showOptions || showPause || showSpeedMenu) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = false }
                 MotionEvent.ACTION_MOVE -> if (abs(e.y - downY) > touchSlop || abs(e.x - downX) > touchSlop) dragging = true
@@ -1382,6 +1483,8 @@ class GameView(context: Context) : View(context) {
         scrollY = 0f
         showRecipes = false
         confirmBreak = null
+        showPause = false
+        showSpeedMenu = false
         lastRecord = null
         lastRank = null
         screen = Screen.GAME
@@ -1398,6 +1501,8 @@ class GameView(context: Context) : View(context) {
         scrollY = 0f
         showRecipes = false
         confirmBreak = null
+        showPause = false
+        showSpeedMenu = false
         lastRecord = null
         lastRank = null
         screen = Screen.GAME
@@ -1407,6 +1512,8 @@ class GameView(context: Context) : View(context) {
         saveProgress()
         showRecipes = false
         confirmBreak = null
+        showPause = false
+        showSpeedMenu = false
         screen = Screen.TITLE
     }
 
@@ -1543,6 +1650,7 @@ class GameView(context: Context) : View(context) {
         y += bh + dp(10f)
         menuButton(c, RectF(colX, y, colX + colW, y + bh), tr("★  기록 TOP ${Leaderboard.SIZE}", "★  Top ${Leaderboard.SIZE} records", "★  記録 TOP ${Leaderboard.SIZE}", "★  纪录 TOP ${Leaderboard.SIZE}"), 0xFF4A4F8C.toInt(), 0xFF2D3060.toInt()) {
             recordsScroll = 0f
+            recordsBack = Screen.TITLE
             screen = Screen.RECORDS
         }
         // 오른쪽 위: 옵션(톱니바퀴) 버튼
@@ -1809,7 +1917,7 @@ class GameView(context: Context) : View(context) {
         text.color = GOLD
         c.drawText(tr("기록 TOP ${Leaderboard.SIZE}", "Top ${Leaderboard.SIZE} records", "記録 TOP ${Leaderboard.SIZE}", "纪录 TOP ${Leaderboard.SIZE}"), l, y + dp(24f), text)
         text.typeface = Typeface.DEFAULT
-        button(c, RectF(r - dp(92f), y, r, y + dp(36f)), tr("돌아가기", "Back", "戻る", "返回")) { screen = Screen.TITLE }
+        button(c, RectF(r - dp(92f), y, r, y + dp(36f)), tr("돌아가기", "Back", "戻る", "返回")) { screen = recordsBack }
         button(c, RectF(r - dp(212f), y, r - dp(100f), y + dp(36f)), tr("1위 공유하기", "Share #1", "1位をシェア", "分享第1名"), records.isNotEmpty(), BTN_GREEN) { shareBest() }
         y += dp(42f)
         text.textAlign = Paint.Align.LEFT
